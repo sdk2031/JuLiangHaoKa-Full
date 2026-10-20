@@ -813,7 +813,8 @@ CREATE TABLE `agents`  (
   INDEX `idx_api_secret_key`(`api_secret_key`) USING BTREE,
   INDEX `idx_wechat_openid`(`wechat_openid`) USING BTREE,
   INDEX `idx_qq_openid`(`qq_openid`) USING BTREE,
-  INDEX `idx_distribution_level_id`(`distribution_level_id`) USING BTREE
+  INDEX `idx_distribution_level_id`(`distribution_level_id`) USING BTREE,
+  INDEX `idx_agent_custom_domain`(`agent_custom_domain_enabled`, `agent_custom_domain`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '代理商表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
@@ -1373,7 +1374,8 @@ CREATE TABLE `content_categories`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `type`(`type`) USING BTREE,
   INDEX `status`(`status`) USING BTREE,
-  INDEX `sort_order`(`sort_order`) USING BTREE
+  INDEX `sort_order`(`sort_order`) USING BTREE,
+  INDEX `idx_content_category_list`(`type`, `status`, `sort_order`, `id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 7 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '内容分类表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
@@ -1596,7 +1598,8 @@ CREATE TABLE `image_template`  (
   `update_time` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_is_active`(`is_active`) USING BTREE,
-  INDEX `idx_status`(`status`) USING BTREE
+  INDEX `idx_status`(`status`) USING BTREE,
+  INDEX `idx_image_template_active_match`(`is_active`, `status`, `product_type`, `category_id`, `id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 3 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '商品图片模板表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
@@ -2376,7 +2379,8 @@ CREATE TABLE `product`  (
   INDEX `idx_recommend`(`is_recommend`) USING BTREE,
   INDEX `idx_is_open`(`is_open`) USING BTREE,
   INDEX `idx_self_channel_id`(`self_channel_id`) USING BTREE,
-  INDEX `idx_product_category`(`product_category`) USING BTREE
+  INDEX `idx_product_category`(`product_category`) USING BTREE,
+  INDEX `idx_public_product_status_sort`(`status`, `admin_sort_order`, `create_time`, `id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '产品表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
@@ -2769,7 +2773,6 @@ INSERT INTO `system_config` VALUES (89, 'cloud_export_vendor', 'kdocs_webhook', 
 INSERT INTO `system_config` VALUES (90, 'cloud_export_webhook_url', 'http://t9497cc8.natappfree.cc/api/cloudexport.hook/receive', 'text', 'basic', 'cloud_export_webhook_url', '', NULL, 0, 0, 1774508338, 1774508392);
 INSERT INTO `system_config` VALUES (91, 'cloud_export_token', '', 'text', 'basic', 'cloud_export_token', '', NULL, 0, 0, 1774508338, 1774508392);
 INSERT INTO `system_config` VALUES (92, 'cloud_export_receiver_token', '', 'text', 'basic', 'cloud_export_receiver_token', '', NULL, 0, 0, 1774535500, 1780973757);
-INSERT INTO `system_config` VALUES (93, 'wechat_login_enabled', '0', 'text', 'basic', 'wechat_login_enabled', '', NULL, 0, 0, 1774852577, 1782370293);
 INSERT INTO `system_config` VALUES (94, 'user_agreement_content', '<div>更新日期：2023 年 10 月 1 日</div>\n<div>&nbsp;</div>\n<div>生效日期：2023 年 1 月 1 日</div>\n<div>&nbsp;</div>\n<ol>\n<li>服务条款的确认</li>\n</ol>\n<div>&nbsp;</div>\n<div>欢迎您使用本平台提供的流量卡管理服务。在使用我们的服务前，请仔细阅读本用户协议（以下简称 \"本协议\"）。您的注册、登录、使用等行为将视为对本协议的接受，并同意接受本协议各项条款的约束。</div>\n<div>&nbsp;</div>\n<ol start=\"2\">\n<li>服务内容</li>\n</ol>\n<div>&nbsp;</div>\n<div>本平台为用户提供流量卡销售、查询等相关服务，包括但不限于：</div>\n<div>&nbsp;</div>\n<div>流量卡产品展示与销售\n<div>&nbsp;</div>\n在线支付与订单管理\n<div>&nbsp;</div>\n客户服务与技术支持\n<div>&nbsp;</div>\n用户账户管理</div>\n<div>&nbsp;</div>\n<ol start=\"3\">\n<li>用户权利与义务</li>\n</ol>\n<div>&nbsp;</div>\n<div>3.1 用户权利：</div>\n<div>&nbsp;</div>\n<div>享受平台提供的各项服务\n<div>&nbsp;</div>\n保护个人隐私和数据安全\n<div>&nbsp;</div>\n对服务质量进行监督和建议</div>\n<div>&nbsp;</div>\n<div>3.2 用户义务：</div>\n<div>&nbsp;</div>\n<div>提供真实、准确的个人信息\n<div>&nbsp;</div>\n遵守国家法律法规和平台规定\n<div>&nbsp;</div>\n不得进行任何损害平台利益的行为\n<div>&nbsp;</div>\n妥善保管账户信息，不得转让或出借</div>\n<div>&nbsp;</div>\n<ol start=\"4\">\n<li>服务规范</li>\n</ol>\n<div>&nbsp;</div>\n<div>用户在使用本平台服务时，不得：</div>\n<div>&nbsp;</div>\n<div>发布违法、违规信息\n<div>&nbsp;</div>\n进行恶意攻击或破坏系统安全\n<div>&nbsp;</div>\n使用技术手段干扰平台正常运行\n<div>&nbsp;</div>\n进行任何形式的商业欺诈行为</div>\n<div>&nbsp;</div>\n<ol start=\"5\">\n<li>费用与支付</li>\n</ol>\n<div>&nbsp;</div>\n<div>用户使用付费服务时，应按照平台公示的价格支付相应费用。支付完成后，除特殊情况外，费用不予退还。</div>\n<div>&nbsp;</div>\n<ol start=\"6\">\n<li>责任限制</li>\n</ol>\n<div>&nbsp;</div>\n<div>本平台对因系统维护、网络故障、第三方原因等导致的服务中断不承担责任。但我们会尽力维护系统稳定性，保障用户体验。</div>\n<div>&nbsp;</div>\n<ol start=\"7\">\n<li>协议变更</li>\n</ol>\n<div>&nbsp;</div>\n<div>本协议可能会根据业务发展需要进行更新，更新后的协议将在平台公布。继续使用服务即视为同意更新后的协议。</div>\n<div>&nbsp;</div>\n<ol start=\"8\">\n<li>联系我们</li>\n</ol>\n<div>&nbsp;</div>\n<div>如您对本协议有任何疑问，请通过平台客服联系我们。</div>\n<div>&nbsp;</div>\n<div>感谢您选择我们的服务！</div>', 'textarea', 'basic', '用户协议', '', NULL, 0, 0, 1775184317, 1779001791);
 INSERT INTO `system_config` VALUES (95, 'privacy_policy_content', '<p>隐私保护政策</p><p><br></p><p><span style=\"font-family: Arial;\">更新日期：2023 年 10 月 1 日</span></p><p><br></p><p>生效日期：2023 年 10 月 1 日</p><p><br></p><ol><li>隐私政策概述</li></ol><p><br></p><p>我们非常重视用户的隐私保护。本隐私政策说明了我们如何收集、使用、存储和保护您的个人信息。使用我们的服务即表示您同意本隐私政策的内容。</p><p><br></p><ol><li>信息收集</li></ol><p><br></p><p>2.1 我们收集的信息类型：</p><p><br></p><p>账户信息：用户名、手机号、邮箱等注册信息 身份信息：实名认证所需的姓名、身份证号等 交易信息：订单记录、支付信息、收货地址等 设备信息：设备型号、操作系统、IP 地址等 使用信息：访问记录、操作日志等</p><p><br></p><p>2.2 信息收集方式：</p><p><br></p><p>您实名认证服务的信息 使用服务时自动收集的信息 通过技术手段收集的信息</p><p><br></p><ol><li>信息使用</li></ol><p><br></p><p>我们使用收集的信息用于：</p><p><br></p><p>提供和改进我们的服务 处理订单和支付 进行身份验证和安全保护 客户服务和技术支持 发送重要通知和更新 数据分析和业务优化</p><p><br></p><ol><li>信息共享</li></ol><p><br></p><p>除以下情况外，我们不会与第三方共享您的个人信息：</p><p><br></p><p>获得您的明确授权 法律法规要求 与服务提供商合作（如支付、物流等） 维护平台安全和用户权益</p><p><br></p><ol><li>信息存储与安全</li></ol><p><br></p><p>5.1 数据存储：</p><p><br></p><p>数据存储在中华人民共和国境内 采用行业标准的安全措施保护数据 定期备份和安全检查</p><p><br></p><p>5.2 安全保护：</p><p><br></p><p>数据加密传输和存储 访问权限控制 安全监控和异常检测</p><p><br></p><ol><li>您的权利</li></ol><p><br></p><p>您对个人信息享有以下权利：</p><p><br></p><p>知情权：了解个人信息的处理情况 访问权：查询您的个人信息 更正权：更正不准确的个人信息 删除权：在特定条件下删除个人信息 撤回同意：撤回对个人信息处理的同意</p><p><br></p><ol><li>Cookie 和类似技术</li></ol><p><br></p><p>我们使用 Cookie 和类似技术来改善用户体验，包括：</p><p><br></p><p>记住登录状态 保存用户偏好设置 分析网站使用情况 提供个性化服务</p><p><br></p><ol><li>政策更新</li></ol><p><br></p><p>我们可能会更新本隐私政策。重大变更将通过适当方式通知您，继续使用服务即视为接受更新后的政策。</p><p><br></p><p>我们承诺保护您的隐私安全！</p>', 'textarea', 'basic', '隐私协议', '', NULL, 0, 0, 1775184317, 1779001791);
 INSERT INTO `system_config` VALUES (96, 'tencent_notice_tpl_order_ship_id', '', 'text', 'sms', '腾讯云-订单发货模板ID', '', NULL, 0, 0, 1775530218, 1782370406);
@@ -3155,17 +3158,6 @@ CREATE TABLE `withdraws`  (
   INDEX `idx_payout_callback_status`(`payout_callback_status`) USING BTREE,
   INDEX `idx_payout_success_time`(`payout_success_time`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '提现申请表' ROW_FORMAT = DYNAMIC;
-
--- ----------------------------
--- Records of withdraws
--- ----------------------------
-
--- ----------------------------
--- View structure for v_enabled_payments
--- ----------------------------
-DROP VIEW IF EXISTS `v_enabled_payments`;
-CREATE ALGORITHM = UNDEFINED SQL SECURITY DEFINER VIEW `v_enabled_payments` AS select `pm`.`payment_type` AS `payment_type`,`pm`.`payment_name` AS `payment_name`,`pm`.`sort_order` AS `sort_order`,`pm`.`icon_url` AS `icon_url`,`pm`.`description` AS `description`,group_concat(concat(`pc`.`config_key`,':',`pc`.`config_value`) order by `pc`.`config_key` ASC separator '|') AS `configs` from (`payment_methods` `pm` left join `payment_configs` `pc` on((`pm`.`payment_type` = `pc`.`payment_type`))) where (`pm`.`is_enabled` = 1) group by `pm`.`payment_type`,`pm`.`payment_name`,`pm`.`sort_order`,`pm`.`icon_url`,`pm`.`description` order by `pm`.`sort_order`;
-
 -- ----------------------------
 -- Table structure for team incentive policies
 -- ----------------------------
