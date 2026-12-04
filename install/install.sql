@@ -332,6 +332,8 @@ CREATE TABLE `admins`  (
   `login_token` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '当前登录Token标识',
   `default_agent_id` int(11) NOT NULL DEFAULT 0 COMMENT '默认代理ID',
   `wechat_openid` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '公众号OpenID',
+  `contact_qrcode` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '下级联系二维码',
+  `contact_link` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '下级联系跳转链接',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `username`(`username`) USING BTREE,
   INDEX `idx_default_agent_id`(`default_agent_id`) USING BTREE,
@@ -341,7 +343,7 @@ CREATE TABLE `admins`  (
 -- ----------------------------
 -- Records of admins
 -- ----------------------------
-INSERT INTO `admins` VALUES (1, 'admin', 'b14461b89d6d5a49e19cc419852ed2bb', '001f1d9a87', '超级管理员', '', 1, 1782357835, '127.0.0.1', 1775569696, 1782357835, '7520175c404376d10c655e7efd88a58b', 5012, NULL);
+INSERT INTO `admins` VALUES (1, 'admin', 'b14461b89d6d5a49e19cc419852ed2bb', '001f1d9a87', '超级管理员', '', 1, 1782357835, '127.0.0.1', 1775569696, 1782357835, '7520175c404376d10c655e7efd88a58b', 5012, NULL, '', '');
 
 -- ----------------------------
 -- Table structure for agent_accounts
@@ -751,6 +753,15 @@ CREATE TABLE `agent_shop_visits`  (
 -- ----------------------------
 -- Table structure for agents
 -- ----------------------------
+DROP TABLE IF EXISTS agent_id_sequence;
+CREATE TABLE agent_id_sequence  (
+  id tinyint(1) UNSIGNED NOT NULL,
+  last_id int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '最后一次分配的代理ID',
+  update_time int(11) UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (id) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '代理ID永久递增序列' ROW_FORMAT = DYNAMIC;
+INSERT INTO agent_id_sequence (id, last_id, update_time) VALUES (1, 0, 0);
+
 DROP TABLE IF EXISTS `agents`;
 CREATE TABLE `agents`  (
   `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
@@ -1563,6 +1574,7 @@ CREATE TABLE `fadada_sign_records`  (
   `update_time` int(11) NOT NULL DEFAULT 0 COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_order_no`(`order_no`) USING BTREE,
+  INDEX `idx_payment_record_id`(`payment_record_id`) USING BTREE,
   INDEX `idx_agent_id`(`agent_id`) USING BTREE,
   INDEX `idx_pay_status`(`pay_status`) USING BTREE,
   INDEX `idx_sign_status`(`sign_status`) USING BTREE,
@@ -1901,6 +1913,7 @@ CREATE TABLE `order_batch_item`  (
   `new_activation_status` tinyint(3) NULL DEFAULT NULL COMMENT '新激活状态',
   `old_settlement_status` tinyint(3) NULL DEFAULT NULL COMMENT '原结算状态',
   `new_settlement_status` tinyint(3) NULL DEFAULT NULL COMMENT '新结算状态',
+  `settlement_exception` char(64) NOT NULL DEFAULT '' COMMENT '例外结算确认版本',
   `old_jh_time` datetime NULL DEFAULT NULL COMMENT '原激活时间',
   `new_jh_time` datetime NULL DEFAULT NULL COMMENT '本批次写入激活时间',
   `old_js_time` datetime NULL DEFAULT NULL COMMENT '原结算时间',
@@ -2111,6 +2124,27 @@ INSERT INTO `payment_methods` VALUES (3, 'alipay', '支付宝', 0, 3, '/static/i
 INSERT INTO `payment_methods` VALUES (4, 'epay', '易支付', 0, 30, NULL, '第三方聚合支付配置', 1782267351, 1782282976);
 
 -- ----------------------------
+-- Table structure for order_offline_receipts
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `order_offline_receipts` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int NOT NULL,
+  `amount` decimal(10,2) NOT NULL,
+  `received_at` datetime NOT NULL,
+  `method` varchar(16) NOT NULL,
+  `reference_no` varchar(100) NOT NULL,
+  `proof_type` varchar(32) NOT NULL,
+  `proof_data` mediumtext CHARACTER SET ascii NOT NULL,
+  `remark` varchar(500) NOT NULL,
+  `admin_id` int NOT NULL,
+  `admin_name` varchar(100) NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_method_reference` (`method`, `reference_no`),
+  KEY `idx_order_id` (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ----------------------------
 -- Table structure for payment_records
 -- ----------------------------
 DROP TABLE IF EXISTS `payment_records`;
@@ -2306,6 +2340,8 @@ CREATE TABLE `product`  (
   `external_order_tip` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '第三方选号提示文案',
   `external_order_guide_enabled` tinyint(1) NOT NULL DEFAULT 0 COMMENT '第三方下单是否显示操作示例',
   `external_order_guide_images` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '第三方下单操作示例图片JSON',
+  `external_order_guide_title` varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '第三方下单示例弹窗标题',
+  `external_order_guide_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '第三方下单示例弹窗描述',
   `api_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '对接上游名称',
   `api_config_id` int(11) NULL DEFAULT 0 COMMENT 'API配置ID（用于多配置API）',
   `self_channel_id` int(11) NOT NULL DEFAULT 0 COMMENT '自营渠道ID，0=未设置',
@@ -2361,8 +2397,11 @@ CREATE TABLE `product`  (
   `is_four_photo` tinyint(1) UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否需要第四证:0=否,1=是',
   `four_photo_title` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '第四照标题',
   `four_photo` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '第四照查询链接',
-  `four_photo_guide_enabled` tinyint(1) NOT NULL DEFAULT 0 COMMENT '四证查询是否显示操作示例',
-  `four_photo_guide_images` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '四证查询操作示例图片JSON',
+  `four_photo_guide_enabled` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否启用照片上传教程',
+  `four_photo_guide_images` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '照片上传教程图片JSON',
+  `four_photo_guide_title` varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '照片上传教程标题',
+  `four_photo_guide_description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '照片上传教程说明',
+  `four_photo_guide_url` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '照片上传教程跳转链接',
   `card_type` tinyint(1) NOT NULL DEFAULT 0 COMMENT '卡类型：0免费卡 1付费卡',
   `product_category` tinyint(1) NOT NULL DEFAULT 0 COMMENT '商品分类：0流量卡，1宽带',
   `category_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '产品分类ID',
@@ -2392,6 +2431,42 @@ CREATE TABLE `product`  (
 -- ----------------------------
 -- Records of product
 -- ----------------------------
+
+-- ----------------------------
+-- Table structure for product_sku_inventory
+-- ----------------------------
+DROP TABLE IF EXISTS `product_sku_inventory`;
+CREATE TABLE `product_sku_inventory` (
+  `product_id` int unsigned NOT NULL,
+  `sku_id` varchar(64) NOT NULL,
+  `stock_unlimited` tinyint(1) NOT NULL DEFAULT 1,
+  `stock` int NOT NULL DEFAULT -1 COMMENT '-1无限，0售罄，正数为可用库存',
+  `create_time` int unsigned NOT NULL DEFAULT 0,
+  `update_time` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`product_id`, `sku_id`),
+  KEY `idx_product_sku_stock` (`stock_unlimited`, `stock`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品SKU可用库存';
+
+-- ----------------------------
+-- Table structure for product_stock_reservations
+-- ----------------------------
+DROP TABLE IF EXISTS `product_stock_reservations`;
+CREATE TABLE `product_stock_reservations` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `source_type` varchar(32) NOT NULL,
+  `source_key` varchar(80) NOT NULL,
+  `product_id` int unsigned NOT NULL,
+  `sku_id` varchar(64) NOT NULL,
+  `stock_deducted` tinyint(1) NOT NULL DEFAULT 0 COMMENT '本次占用是否实际扣减库存',
+  `status` tinyint unsigned NOT NULL DEFAULT 1 COMMENT '1已占用 2已释放',
+  `order_id` int unsigned NOT NULL DEFAULT 0,
+  `create_time` int unsigned NOT NULL DEFAULT 0,
+  `release_time` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_product_stock_source` (`source_type`, `source_key`),
+  KEY `idx_product_stock_order` (`order_id`, `status`),
+  KEY `idx_product_stock_status_time` (`status`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品SKU库存占用记录';
 
 -- ----------------------------
 -- Table structure for product_agent_markup
@@ -2426,6 +2501,7 @@ CREATE TABLE `product_categories`  (
   `name` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '分类名称',
   `product_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'flow_card' COMMENT '默认产品类型',
   `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '分类说明',
+  `icon_url` varchar(1024) NOT NULL DEFAULT '' COMMENT '分类图标',
   `sort_order` int(11) NOT NULL DEFAULT 0 COMMENT '排序，越小越靠前',
   `is_priority` tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否优先展示',
   `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态',
@@ -2696,6 +2772,140 @@ CREATE TABLE `sms_logs`  (
 -- ----------------------------
 
 -- ----------------------------
+-- Table structure for sms_task_templates
+-- ----------------------------
+DROP TABLE IF EXISTS `sms_task_templates`;
+CREATE TABLE `sms_task_templates`  (
+  `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  `template_name` varchar(100) NOT NULL DEFAULT '' COMMENT '模板名称',
+  `scene` varchar(64) NOT NULL DEFAULT 'order_notice' COMMENT '业务场景',
+  `content` varchar(1000) NOT NULL DEFAULT '' COMMENT '短信内容',
+  `tencent_template_id` varchar(100) NOT NULL DEFAULT '' COMMENT '腾讯云模板ID',
+  `aliyun_template_id` varchar(100) NOT NULL DEFAULT '' COMMENT '阿里云模板ID',
+  `variable_desc` varchar(500) NOT NULL DEFAULT '' COMMENT '变量说明',
+  `status` tinyint(1) NOT NULL DEFAULT 1 COMMENT '状态：0禁用，1启用',
+  `create_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建时间',
+  `update_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_status`(`status`) USING BTREE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '短信任务模板表';
+
+-- ----------------------------
+-- Table structure for sms_send_tasks
+-- ----------------------------
+DROP TABLE IF EXISTS `sms_send_tasks`;
+CREATE TABLE `sms_send_tasks`  (
+  `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  `task_name` varchar(100) NOT NULL DEFAULT '' COMMENT '任务名称',
+  `trigger_field` varchar(32) NOT NULL DEFAULT 'fulfillment_status' COMMENT '触发状态字段',
+  `trigger_value` int(11) NOT NULL DEFAULT 0 COMMENT '订单状态值',
+  `template_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '短信模板ID',
+  `product_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '限定商品ID',
+  `channel_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '限定渠道ID',
+  `province` varchar(100) NOT NULL DEFAULT '' COMMENT '限定省份',
+  `filters_json` longtext NULL COMMENT '订单检索条件JSON',
+  `send_mode` varchar(16) NOT NULL DEFAULT 'manual' COMMENT '发送方式：manual手动/scheduled定时',
+  `scheduled_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '计划发送时间',
+  `task_status` varchar(16) NOT NULL DEFAULT 'pending' COMMENT '任务状态',
+  `matched_count` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '关联订单数',
+  `order_ids_json` longtext NULL COMMENT '关联订单ID快照',
+  `batch_no` varchar(40) NOT NULL DEFAULT '' COMMENT '执行批次号',
+  `deduplicate_days` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '兼容字段',
+  `enabled` tinyint(1) NOT NULL DEFAULT 0 COMMENT '兼容字段',
+  `last_run_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '最近执行时间',
+  `last_run_result` varchar(500) NOT NULL DEFAULT '' COMMENT '最近执行结果',
+  `operator_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建人ID',
+  `create_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建时间',
+  `update_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_trigger`(`enabled`, `trigger_field`, `trigger_value`) USING BTREE,
+  INDEX `idx_schedule`(`task_status`, `scheduled_time`) USING BTREE,
+  INDEX `idx_template`(`template_id`) USING BTREE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '一次性及定时短信发送任务表';
+
+-- ----------------------------
+-- Table structure for sms_task_send_logs
+-- ----------------------------
+DROP TABLE IF EXISTS `sms_task_send_logs`;
+CREATE TABLE `sms_task_send_logs`  (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  `batch_no` varchar(40) NOT NULL DEFAULT '' COMMENT '发送批次号',
+  `source_type` varchar(16) NOT NULL DEFAULT 'task' COMMENT '来源：task/manual',
+  `task_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '任务ID',
+  `task_name` varchar(100) NOT NULL DEFAULT '' COMMENT '任务名称',
+  `template_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '模板ID',
+  `template_name` varchar(100) NOT NULL DEFAULT '' COMMENT '模板名称',
+  `order_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '订单ID',
+  `order_no` varchar(64) NOT NULL DEFAULT '' COMMENT '订单号',
+  `mobile` varchar(32) NOT NULL DEFAULT '' COMMENT '手机号',
+  `customer_name` varchar(100) NOT NULL DEFAULT '' COMMENT '客户姓名',
+  `content` varchar(1000) NOT NULL DEFAULT '' COMMENT '实际短信内容',
+  `provider` varchar(32) NOT NULL DEFAULT '' COMMENT '短信服务商',
+  `status` tinyint(1) NOT NULL DEFAULT 0 COMMENT '发送状态：0失败，1成功',
+  `error_msg` varchar(500) NOT NULL DEFAULT '' COMMENT '失败原因',
+  `send_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '发送时间',
+  `create_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_task_order`(`task_id`, `order_id`) USING BTREE,
+  INDEX `idx_batch`(`batch_no`) USING BTREE,
+  INDEX `idx_mobile_time`(`mobile`, `send_time`) USING BTREE,
+  INDEX `idx_status_time`(`status`, `send_time`) USING BTREE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '短信任务发送明细表';
+
+-- ----------------------------
+-- Table structure for tool_integrations
+-- ----------------------------
+DROP TABLE IF EXISTS `tool_integrations`;
+CREATE TABLE `tool_integrations`  (
+  `id` int(11) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  `tool_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '工具唯一标识',
+  `tool_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '工具名称',
+  `provider` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '服务商标识',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1 COMMENT '是否启用',
+  `config_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '工具配置JSON',
+  `last_test_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '最近测试时间',
+  `last_test_result` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '最近测试结果',
+  `create_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建时间',
+  `update_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_tool_key`(`tool_key`) USING BTREE,
+  INDEX `idx_enabled`(`enabled`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '工具箱第三方接口配置表' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of tool_integrations
+-- ----------------------------
+
+-- ----------------------------
+-- Table structure for tool_query_batches
+-- ----------------------------
+DROP TABLE IF EXISTS `tool_query_batches`;
+CREATE TABLE `tool_query_batches`  (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID',
+  `batch_no` varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '批次号',
+  `tool_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '工具标识',
+  `tool_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '工具名称',
+  `query_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '查询类型',
+  `query_type_text` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '查询类型名称',
+  `total_count` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '总数',
+  `success_count` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '成功数',
+  `failed_count` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '失败数',
+  `summary_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '批次汇总JSON',
+  `result_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '批次结果JSON',
+  `operator_id` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '操作人ID',
+  `operator_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT '' COMMENT '操作人',
+  `create_time` int(11) UNSIGNED NOT NULL DEFAULT 0 COMMENT '创建时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_batch_no`(`batch_no`) USING BTREE,
+  INDEX `idx_tool_time`(`tool_key`, `create_time`) USING BTREE,
+  INDEX `idx_tool_type`(`tool_key`, `query_type`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci COMMENT = '工具箱查询批次历史表' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of tool_query_batches
+-- ----------------------------
+
+-- ----------------------------
 -- Table structure for system_config
 -- ----------------------------
 DROP TABLE IF EXISTS `system_config`;
@@ -2829,8 +3039,6 @@ INSERT INTO `system_config` VALUES (139, 'idcard_three_appcode', '', 'text', 'id
 INSERT INTO `system_config` VALUES (140, 'product_shop_order_factor_type_map', '{\"3367\":\"two\",\"3368\":\"two\"}', 'text', 'basic', 'product_shop_order_factor_type_map', '', NULL, 0, 0, 1777024892, 1782274095);
 INSERT INTO `system_config` VALUES (141, 'shop_order_factor_type', 'two', 'text', 'basic', 'shop_order_factor_type', '', NULL, 0, 0, 1777024955, 1781166907);
 INSERT INTO `system_config` VALUES (142, 'agent_realname_factor_type', 'two', 'text', 'basic', 'agent_realname_factor_type', '', NULL, 0, 0, 1777024955, 1781166907);
-INSERT INTO `system_config` VALUES (143, 'app_pack_last_credits_balance', '220', 'text', 'basic', 'app_pack_last_credits_balance', '', NULL, 0, 0, 1777297660, 1782366991);
-INSERT INTO `system_config` VALUES (144, 'app_pack_remote_config', '{\"enabled\":1,\"api_base_url\":\"https:\\/\\/auth.mi000.cn\\/api\",\"auth_code\":\"LUNTVP974TKQ4VOQ\",\"domain\":\"localhost\",\"api_secret_key\":\"0cBx3W7PfrZ86OGX6fswhq9YbglRFAM7\",\"public_base_url\":\"http:\\/\\/localhost\",\"public_cert_points\":30,\"independent_cert_points\":30,\"cloud_signature_extra_points\":10,\"ios_points\":30,\"independent_signatures\":[{\"id\":8,\"name\":\"NAC0423B1\"},{\"id\":7,\"name\":\"NAD35C615\"}]}', 'text', 'basic', 'app_pack_remote_config', '', NULL, 0, 0, 1777298330, 1782315729);
 INSERT INTO `system_config` VALUES (145, 'withdraw_help_content', '<img src=\"https://wendang-1321005103.cos.ap-guangzhou.myqcloud.com/uploads/product/2026/05/13/6a044da769fe2.png\" alt=\"\" data-href=\"\" />', 'textarea', 'other', '提现说明', '', NULL, 0, 0, 1777383078, 1780369639);
 INSERT INTO `system_config` VALUES (146, 'agent_withdraw_enabled', '1', 'text', 'basic', 'agent_withdraw_enabled', '', NULL, 0, 0, 1777955470, 1781166907);
 INSERT INTO `system_config` VALUES (147, 'agent_withdraw_payment_method', '[\"wechat\",\"bank\",\"alipay\"]', 'text', 'basic', 'agent_withdraw_payment_method', '', NULL, 0, 0, 1777955470, 1781166907);
@@ -2862,6 +3070,7 @@ INSERT INTO `system_config` VALUES (177, 'wechat_notice_tpl_site_message', '', '
 INSERT INTO `system_config` VALUES (178, 'wechat_login_enabled', '0', 'radio', 'quick-login', '微信快捷登录', '是否启用微信公众号快捷登录', '{"0":"关闭","1":"开启"}', 0, 0, 1782374400, 1782374400);
 INSERT INTO `system_config` VALUES (179, 'wechat_official_qrcode', '', 'upload', 'quick-login', '公众号二维码', '用于引导管理员和代理关注公众号', NULL, 0, 0, 1782374400, 1782374400);
 INSERT INTO `system_config` VALUES (180, 'wechat_notice_tpl_order_created', '', 'text', 'quick-login', '新订单通知模板 ID', '订单首次创建成功时发送一次', NULL, 0, 0, 1782374400, 1782374400);
+INSERT INTO `system_config` VALUES (181, 'payment_product_name', '信息服务费', 'text', 'payment', '收款商品名', '所有收款方式统一使用；留空时使用订单原商品名称', NULL, 1, 0, 1795600000, 1795600000);
 
 -- ----------------------------
 -- Table structure for system_event_logs
@@ -3143,6 +3352,8 @@ CREATE TABLE `withdraws`  (
   `amount` decimal(10, 2) UNSIGNED NOT NULL DEFAULT 0.00 COMMENT '申请金额',
   `fee` decimal(10, 2) UNSIGNED NOT NULL DEFAULT 0.00 COMMENT '手续费',
   `actual_amount` decimal(10, 2) UNSIGNED NOT NULL DEFAULT 0.00 COMMENT '实际到账金额',
+  `tax_invoice_amount` decimal(10, 2) UNSIGNED NOT NULL DEFAULT 0.00 COMMENT '对公提现税票金额合计',
+  `tax_invoice_urls` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '对公提现税票图片地址(JSON)',
   `status` enum('pending','processing','success','failed','rejected') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'pending' COMMENT '状态：pending=待处理,processing=处理中,success=已完成,failed=打款失败,rejected=已拒绝',
   `remark` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '申请备注',
   `admin_remark` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL COMMENT '管理员处理备注',
@@ -3332,7 +3543,11 @@ CREATE TABLE IF NOT EXISTS `delivery_channel_configs` (
   `enabled` tinyint NOT NULL DEFAULT 0,
   `region_id` int unsigned NOT NULL DEFAULT 0,
   `require_opener` tinyint NOT NULL DEFAULT 0,
+  `opener_goods_id` int unsigned NOT NULL DEFAULT 0 COMMENT '渠道默认开卡器物料ID',
+  `opener_sku_id` int unsigned NOT NULL DEFAULT 0 COMMENT '渠道默认开卡器规格ID',
   `card_quantity` int unsigned NOT NULL DEFAULT 0,
+  `card_goods_id` int unsigned NOT NULL DEFAULT 0 COMMENT '渠道默认卡板物料ID',
+  `card_sku_id` int unsigned NOT NULL DEFAULT 0 COMMENT '渠道默认卡板规格ID',
   `delivery_fee` decimal(10,2) NOT NULL DEFAULT 0.00,
   `claim_timeout_minutes` int unsigned NOT NULL DEFAULT 30,
   `remark` varchar(255) NOT NULL DEFAULT '',
@@ -3347,11 +3562,17 @@ CREATE TABLE IF NOT EXISTS `delivery_orders` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `main_order_id` int unsigned NOT NULL DEFAULT 0,
   `order_no` varchar(64) NOT NULL DEFAULT '',
+  `request_id` varchar(80) NOT NULL DEFAULT '' COMMENT '客户端录单幂等请求号',
   `source_type` varchar(20) NOT NULL DEFAULT 'dispatch' COMMENT 'dispatch主系统推送/self_entry配送员录单',
   `account_id` int unsigned NOT NULL DEFAULT 0,
   `self_channel_id` int unsigned NOT NULL DEFAULT 0,
   `region_id` int unsigned NOT NULL DEFAULT 0,
   `status` varchar(24) NOT NULL DEFAULT 'waiting',
+  `audit_status` tinyint unsigned NOT NULL DEFAULT 0 COMMENT '佣金审核:0待审核/1通过/2驳回',
+  `audit_remark` varchar(500) NOT NULL DEFAULT '' COMMENT '审核备注',
+  `audit_admin_id` int unsigned NOT NULL DEFAULT 0 COMMENT '审核管理员ID',
+  `audit_admin_name` varchar(80) NOT NULL DEFAULT '' COMMENT '审核管理员',
+  `audit_time` int unsigned NOT NULL DEFAULT 0 COMMENT '审核时间',
   `customer_name` varchar(80) NOT NULL DEFAULT '',
   `customer_phone` varchar(30) NOT NULL DEFAULT '',
   `customer_idcard` varchar(30) NOT NULL DEFAULT '',
@@ -3370,6 +3591,7 @@ CREATE TABLE IF NOT EXISTS `delivery_orders` (
   `first_recharge_amount` decimal(10,2) NOT NULL DEFAULT 0.00,
   `first_recharge_status` varchar(20) NOT NULL DEFAULT '',
   `activation_proof` varchar(1000) NOT NULL DEFAULT '',
+  `activation_proofs` text NULL COMMENT '开卡凭证图片JSON数组',
   `activation_submitted_at` int unsigned NOT NULL DEFAULT 0,
   `mark_color` varchar(20) NOT NULL DEFAULT '',
   `worker_remark` varchar(500) NOT NULL DEFAULT '',
@@ -3466,6 +3688,8 @@ CREATE TABLE IF NOT EXISTS `delivery_goods_orders` (
   `pay_mode` varchar(20) NOT NULL DEFAULT '',
   `transaction_id` varchar(128) NOT NULL DEFAULT '',
   `order_status` varchar(20) NOT NULL DEFAULT 'pending',
+  `express_company` varchar(64) NOT NULL DEFAULT '' COMMENT '快递公司名称或编码',
+  `tracking_number` varchar(255) NOT NULL DEFAULT '' COMMENT '快递单号',
   `consignee` varchar(80) NOT NULL DEFAULT '',
   `mobile` varchar(30) NOT NULL DEFAULT '',
   `address` varchar(500) NOT NULL DEFAULT '',
@@ -3558,6 +3782,8 @@ CREATE TABLE IF NOT EXISTS `delivery_inventory_logs` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `account_id` int unsigned NOT NULL DEFAULT 0,
   `inventory_type` varchar(20) NOT NULL DEFAULT '',
+  `goods_id` int unsigned NOT NULL DEFAULT 0 COMMENT '物料ID',
+  `sku_id` int unsigned NOT NULL DEFAULT 0 COMMENT '物料规格ID',
   `change_quantity` int NOT NULL DEFAULT 0,
   `before_quantity` int NOT NULL DEFAULT 0,
   `after_quantity` int NOT NULL DEFAULT 0,
@@ -3568,6 +3794,7 @@ CREATE TABLE IF NOT EXISTS `delivery_inventory_logs` (
   `create_time` int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_account_type_time` (`account_id`,`inventory_type`,`create_time`),
+  KEY `idx_goods_sku` (`goods_id`,`sku_id`),
   KEY `idx_business` (`business_type`,`business_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='配送库存流水';
 
@@ -3710,5 +3937,83 @@ CREATE TABLE IF NOT EXISTS `product_order_form_templates` (
   UNIQUE KEY `uk_product_order_form_template_name` (`name`),
   KEY `idx_product_order_form_template_status` (`status`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品下单表单模板';
+
+CREATE TABLE IF NOT EXISTS `postertemplate` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `type` varchar(20) NOT NULL DEFAULT 'shop',
+  `background_url` varchar(500) NOT NULL DEFAULT '',
+  `width` int unsigned NOT NULL DEFAULT 750,
+  `height` int unsigned NOT NULL DEFAULT 1334,
+  `elements_json` text NULL,
+  `status` tinyint NOT NULL DEFAULT 1,
+  `is_default` tinyint NOT NULL DEFAULT 0,
+  `sort` int NOT NULL DEFAULT 0,
+  `version` int unsigned NOT NULL DEFAULT 1,
+  `create_time` int unsigned NOT NULL DEFAULT 0,
+  `update_time` int unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_type_status_sort` (`type`,`status`,`sort`,`id`),
+  KEY `idx_type_default` (`type`,`is_default`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='海报模板';
+
+CREATE TABLE IF NOT EXISTS `ai_image_tasks` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `task_no` varchar(40) NOT NULL DEFAULT '' COMMENT '任务编号',
+  `generation_type` varchar(16) NOT NULL DEFAULT 'generate' COMMENT 'generate/edit',
+  `model` varchar(100) NOT NULL DEFAULT '',
+  `prompt` text NOT NULL,
+  `source_type` varchar(20) NOT NULL DEFAULT 'none',
+  `source_url` text NULL,
+  `source_images_json` text NULL,
+  `parameters_json` text NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'pending',
+  `requested_count` int(11) unsigned NOT NULL DEFAULT 1,
+  `success_count` int(11) unsigned NOT NULL DEFAULT 0,
+  `credits_cost` int(11) unsigned NOT NULL DEFAULT 0,
+  `credits_balance_after` int(11) NOT NULL DEFAULT -1,
+  `error_message` text NULL,
+  `operator_id` int(11) unsigned NOT NULL DEFAULT 0,
+  `create_time` int(11) unsigned NOT NULL DEFAULT 0,
+  `finish_time` int(11) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_task_no` (`task_no`),
+  KEY `idx_status_create` (`status`,`create_time`),
+  KEY `idx_operator` (`operator_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI作图任务表';
+
+CREATE TABLE IF NOT EXISTS `ai_image_results` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` int(11) unsigned NOT NULL DEFAULT 0,
+  `remote_url` text NULL,
+  `image_url` text NULL,
+  `storage_path` varchar(500) NOT NULL DEFAULT '',
+  `mime_type` varchar(80) NOT NULL DEFAULT '',
+  `file_size` int(11) unsigned NOT NULL DEFAULT 0,
+  `width` int(11) unsigned NOT NULL DEFAULT 0,
+  `height` int(11) unsigned NOT NULL DEFAULT 0,
+  `create_time` int(11) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_task_id` (`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI作图结果表';
+
+CREATE TABLE IF NOT EXISTS `ai_image_templates` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `result_id` int(11) unsigned NOT NULL DEFAULT 0,
+  `image_url` text NULL,
+  `storage_path` varchar(500) NOT NULL DEFAULT '',
+  `prompt` text NOT NULL,
+  `model` varchar(100) NOT NULL DEFAULT '',
+  `parameters_json` text NULL,
+  `status` tinyint(1) unsigned NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `operator_id` int(11) unsigned NOT NULL DEFAULT 0,
+  `create_time` int(11) unsigned NOT NULL DEFAULT 0,
+  `update_time` int(11) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_result_id` (`result_id`),
+  KEY `idx_status_sort` (`status`,`sort_order`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI作图模板表';
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -26,6 +26,8 @@ Route::rule('api/kapi.guangmengyun.callback/orderStatus', 'api/kapi.guangmengyun
 Route::rule('api/kapi.guangmengyun.callback/test', 'api/kapi.guangmengyun.Callback/test', 'GET|POST');
 Route::rule('api/kapi.gchk.callback', 'api/kapi.gchk.Callback/index', 'GET|POST');
 Route::rule('api/kapi.gchk.callback/test', 'api/kapi.gchk.Callback/test', 'GET|POST');
+Route::rule('api/kapi.haokayun.callback/orderStatus', 'api/kapi.haokayun.Callback/orderStatus', 'GET|POST');
+Route::rule('api/kapi.haokayun.callback/productStatus', 'api/kapi.haokayun.Callback/productStatus', 'GET|POST');
 Route::rule('api/kapi.tiancheng.callback/orderStatus', 'api/kapi.tiancheng.Callback/orderStatus', 'GET|POST');
 
 // ============================================================
@@ -168,7 +170,8 @@ Route::group('api/kapi.haoky', function () {
     Route::rule('order/uploadIdPhoto', 'api/kapi.haoky.Order/uploadIdPhoto', 'GET|POST');
     Route::rule('order/status', 'api/kapi.haoky.Order/status', 'GET|POST');
     Route::rule('order/index', 'api/kapi.haoky.Order/index', 'GET|POST');
-    Route::rule('order/callback', 'api/kapi.haoky.Order/callback', 'GET|POST');
+    // 保留旧回调地址，但统一使用可解析 JSON 与表单请求的回调处理器。
+    Route::rule('order/callback', 'api/kapi.haoky.Callback/index', 'GET|POST');
     Route::rule('order/resendThreePhotos', 'api/kapi.haoky.Order/resendThreePhotos', 'GET|POST');
     // Callback
     Route::rule('callback', 'api/kapi.haoky.Callback/index', 'GET|POST');
@@ -386,6 +389,27 @@ Route::group('api/kapi.gchk', function () {
     Route::rule('config/generateSign', 'api/kapi.gchk.Config/generateSign', 'GET|POST');
     Route::rule('config/verifyCallbackSign', 'api/kapi.gchk.Config/verifyCallbackSign', 'GET|POST');
     Route::rule('config/sendRequest', 'api/kapi.gchk.Config/sendRequest', 'GET|POST');
+});
+
+// 号卡云
+Route::group('api/kapi.haokayun', function () {
+    Route::rule('product/index', 'api/kapi.haokayun.Product/index', 'GET|POST');
+    Route::rule('product/sync', 'api/kapi.haokayun.Product/sync', 'GET|POST');
+    Route::rule('product/lightSync', 'api/kapi.haokayun.Product/lightSync', 'GET|POST');
+    Route::rule('product/autoSync', 'api/kapi.haokayun.Product/autoSync', 'GET|POST');
+    Route::rule('product/autoLightSync', 'api/kapi.haokayun.Product/autoLightSync', 'GET|POST');
+    Route::rule('product/autoSyncOnlineProducts', 'api/kapi.haokayun.Product/autoSyncOnlineProducts', 'GET|POST');
+    Route::rule('product/addSingleProduct', 'api/kapi.haokayun.Product/addSingleProduct', 'GET|POST');
+    Route::rule('order/submitOrder', 'api/kapi.haokayun.Order/submitOrder', 'GET|POST');
+    Route::rule('chaorder/queryOrder', 'api/kapi.haokayun.Chaorder/queryOrder', 'GET|POST');
+    Route::rule('chaorder/syncOrders', 'api/kapi.haokayun.Chaorder/syncOrders', 'GET|POST');
+    Route::rule('chaorder/autoSyncStatus', 'api/kapi.haokayun.Chaorder/autoSyncStatus', 'GET|POST');
+    Route::rule('chaorder/quickSyncNewOrders', 'api/kapi.haokayun.Chaorder/quickSyncNewOrders', 'GET|POST');
+    Route::rule('callback/orderStatus', 'api/kapi.haokayun.Callback/orderStatus', 'GET|POST');
+    Route::rule('callback/productStatus', 'api/kapi.haokayun.Callback/productStatus', 'GET|POST');
+    Route::rule('selectnumber/getNumbers', 'api/kapi.haokayun.SelectNumber/getNumbers', 'GET|POST');
+    Route::rule('upload/reupload', 'api/kapi.haokayun.Upload/reupload', 'GET|POST');
+    Route::rule('config/test', 'api/kapi.haokayun.Config/test', 'GET|POST');
 });
 
 // 91敢探号

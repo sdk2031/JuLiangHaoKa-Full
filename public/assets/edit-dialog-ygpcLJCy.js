@@ -1,0 +1,1 @@
+import{d as e,P as t,Q as a}from"./vue-vendor-P-_GIM7V.js";const o={class:"deprecated-product-edit-dialog"},s=e({name:"DeprecatedAdminProductEditDialog",__name:"edit-dialog",setup(d){return(c,n)=>(a(),t("span",o))}});export{s as default};

@@ -1,0 +1,1 @@
+const r={0:"warning",1:"info",2:"success",3:"primary",4:"primary",5:"primary",6:"danger",7:"danger",8:"danger",9:"danger",100:"success",101:"info"};function e(n){return r[String(n!=null?n:"")]||"info"}export{e as g};

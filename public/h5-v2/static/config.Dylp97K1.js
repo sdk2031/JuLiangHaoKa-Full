@@ -1,0 +1,1 @@
+import{an as o}from"./index-Cfha6NKU.js";const i=(i="",n={})=>o({url:i?`/openapi/configh5/getConfig?key=${i}`:"/openapi/configh5/getConfig",method:"GET",...n}),n=()=>o({url:"/openapi/system/config",method:"GET",showError:!1}),e=()=>o({url:"/openapi/configh5/getQuickLoginConfig",method:"GET",showError:!1});export{i as a,n as b,e as g};
